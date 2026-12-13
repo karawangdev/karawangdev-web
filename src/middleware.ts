@@ -55,6 +55,7 @@ async function computeInlineScriptHashes(html: string): Promise<string[]> {
 
 function buildHtmlCsp(pathname: string, scriptHashes: string[]): string {
   const isProjectPage = pathname.startsWith('/p/');
+  const isEventsPage = pathname === '/events' || pathname.startsWith('/events/');
   const scriptSources = ["'self'", ...scriptHashes];
   if (isProjectPage) {
     scriptSources.push('https://cdn.jsdelivr.net/npm/');
@@ -65,7 +66,7 @@ function buildHtmlCsp(pathname: string, scriptHashes: string[]): string {
     connectSources.push('https://cdn.jsdelivr.net');
   }
 
-  return [
+  const directives = [
     "default-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -79,8 +80,14 @@ function buildHtmlCsp(pathname: string, scriptHashes: string[]): string {
     `connect-src ${connectSources.join(' ')}`,
     "worker-src 'self' blob:",
     "manifest-src 'self'",
-    'upgrade-insecure-requests',
-  ].join('; ');
+  ];
+
+  if (isEventsPage) {
+    directives.push('frame-src https://luma.com https://lu.ma');
+  }
+
+  directives.push('upgrade-insecure-requests');
+  return directives.join('; ');
 }
 
 function getEdgeCacheTtl(pathname: string): number {

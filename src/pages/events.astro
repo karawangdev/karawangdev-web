@@ -113,9 +113,58 @@ const eventCollectionSchema = {
 
       <EventsFeed client:load events={events} currentUser={user} loginNextPath="/events" />
 
+      <!-- Official Luma Calendar Embed -->
+      <section aria-labelledby="luma-calendar-heading" class="mt-12 rounded-3xl border border-zinc-200 bg-white/95 p-5 shadow-sm dark:border-white/10 dark:bg-zinc-950/85 dark:shadow-none sm:p-7">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+              LUMA CALENDAR // LIVE EMBED
+            </p>
+            <h2 id="luma-calendar-heading" class="mt-1 text-lg font-black tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-xl">
+              Kalender Event Resmi KarawangDev
+            </h2>
+          </div>
+          <a
+            href="https://luma.com/karawangdev"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-zinc-50 px-3.5 py-1.5 font-mono text-xs font-semibold text-zinc-700 transition-colors hover:border-emerald-500/60 hover:text-emerald-600 dark:border-white/15 dark:bg-white/5 dark:text-zinc-300 dark:hover:text-emerald-400"
+          >
+            <span>Buka di Luma</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+
+        <iframe
+          id="kd-luma-embed"
+          title="Kalender Event Resmi KarawangDev di Luma"
+          src="https://luma.com/embed/calendar/cal-6KBy8BPc3Df0lot/events?lt=dark"
+          loading="lazy"
+          width="100%"
+          height="500"
+          class="w-full rounded-2xl border border-zinc-200 bg-white dark:border-white/10 dark:bg-zinc-950"
+          allow="fullscreen; payment"
+        ></iframe>
+      </section>
+
       <CommunityPartners partners={partners} compact />
     </div>
   </main>
 
   <Footer partners={partners} />
+
+  <script>
+    const syncLumaTheme = () => {
+      const iframe = document.getElementById('kd-luma-embed') as HTMLIFrameElement | null;
+      if (!iframe) return;
+      const isDark = document.documentElement.classList.contains('dark');
+      const targetSrc = `https://luma.com/embed/calendar/cal-6KBy8BPc3Df0lot/events?lt=${isDark ? 'dark' : 'light'}`;
+      if (iframe.getAttribute('src') !== targetSrc) {
+        iframe.src = targetSrc;
+      }
+    };
+
+    syncLumaTheme();
+    window.addEventListener('themechange', syncLumaTheme);
+  </script>
 </BaseLayout>
