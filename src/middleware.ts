@@ -23,6 +23,66 @@ const CACHEABLE_MACHINE_EXACT = new Set([
   '/.well-known/security.txt',
 ]);
 
+const NON_HTML_CSP =
+  "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'unsafe-inline'";
+
+const INLINE_SCRIPT_RE = /<script(?:\s+([^>]*))?>([\s\S]*?)<\/script>/gi;
+const textEncoder = new TextEncoder();
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+async function computeInlineScriptHashes(html: string): Promise<string[]> {
+  const hashes = new Set<string>();
+  INLINE_SCRIPT_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = INLINE_SCRIPT_RE.exec(html)) !== null) {
+    const attrs = match[1] || '';
+    const body = match[2] || '';
+    if (!/\S/.test(body)) continue;
+    if (/\bsrc\s*=/i.test(attrs)) continue;
+    if (/\btype\s*=\s*["']?application\/(?:ld\+json|json)["']?/i.test(attrs)) continue;
+    const digest = await crypto.subtle.digest('SHA-256', textEncoder.encode(body));
+    hashes.add(`'sha256-${bytesToBase64(new Uint8Array(digest))}'`);
+  }
+  return Array.from(hashes);
+}
+
+function buildHtmlCsp(pathname: string, scriptHashes: string[]): string {
+  const isProjectPage = pathname.startsWith('/p/');
+  const scriptSources = ["'self'", ...scriptHashes];
+  if (isProjectPage) {
+    scriptSources.push('https://cdn.jsdelivr.net/npm/');
+  }
+
+  const connectSources = ["'self'", 'https://api.github.com'];
+  if (isProjectPage) {
+    connectSources.push('https://cdn.jsdelivr.net');
+  }
+
+  return [
+    "default-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+    "object-src 'none'",
+    `script-src ${scriptSources.join(' ')}`,
+    "style-src 'self' 'unsafe-inline' https://api.fontshare.com https://fonts.googleapis.com",
+    "font-src 'self' data: https://cdn.fontshare.com https://api.fontshare.com https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' https:",
+    `connect-src ${connectSources.join(' ')}`,
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    'upgrade-insecure-requests',
+  ].join('; ');
+}
+
 function getEdgeCacheTtl(pathname: string): number {
   if (CACHEABLE_MACHINE_EXACT.has(pathname)) return 300;
   if (
@@ -103,10 +163,22 @@ export const onRequest = defineMiddleware(async (context, next) => {
   headers.set('X-Frame-Options', 'SAMEORIGIN');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
 
   // Advertise /llms.txt, OpenAPI spec, and Agent Card on public HTML pages for AI agent discovery.
   const contentType = headers.get('content-type') || '';
   const isHtml = contentType.includes('text/html');
+  let responseBody: BodyInit | null = response.body;
+
+  if (isHtml) {
+    const html = await response.text();
+    const scriptHashes = await computeInlineScriptHashes(html);
+    headers.set('Content-Security-Policy', buildHtmlCsp(url.pathname, scriptHashes));
+    responseBody = html;
+  } else {
+    headers.set('Content-Security-Policy', NON_HTML_CSP);
+  }
+
   if (isHtml && !url.pathname.startsWith('/admin') && !url.pathname.startsWith('/api/')) {
     headers.set('Link', PUBLIC_DISCOVERY_LINK_HEADER);
   }
@@ -127,7 +199,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     headers.set('X-Edge-Cache', 'MISS');
   }
 
-  const outResponse = new Response(response.body, {
+  const outResponse = new Response(responseBody, {
     status: response.status,
     statusText: response.statusText,
     headers,
@@ -140,10 +212,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
         'Cache-Control',
         `public, max-age=${edgeTtl}, stale-while-revalidate=${edgeTtl * 4}`
       );
-      const cacheEntry = new Response(outResponse.clone().body, {
-        status: 200,
-        headers: cacheHeaders,
-      });
+      const cacheEntry =
+        typeof responseBody === 'string'
+          ? new Response(responseBody, {
+              status: 200,
+              headers: cacheHeaders,
+            })
+          : new Response(outResponse.clone().body, {
+              status: 200,
+              headers: cacheHeaders,
+            });
       const runtimeCtx = (
         context.locals.runtime as { ctx?: { waitUntil?: (p: Promise<unknown>) => void } } | undefined
       )?.ctx;
