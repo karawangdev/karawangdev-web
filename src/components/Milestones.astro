@@ -158,14 +158,16 @@ const KIND_STYLES: Record<
     }
 
     <!-- Connected Git-Log Style Timeline -->
-    <div class:list={['relative', showHeader ? 'lg:col-span-8' : 'mx-auto max-w-4xl']}>
+    <div class:list={[showHeader ? 'lg:col-span-8' : 'mx-auto max-w-4xl']}>
       {!showHeader && <h2 class="sr-only">Linimasa Sejarah KarawangDev</h2>}
-      <div
-        aria-hidden="true"
-        class="absolute bottom-6 left-3 top-6 w-px bg-gradient-to-b from-zinc-300 via-amber-500/40 to-emerald-500/60 dark:from-white/15 dark:via-amber-400/35 dark:to-emerald-400/50 sm:left-4"
-      ></div>
 
-      <div class="space-y-5">
+      <div class="relative">
+        <div
+          aria-hidden="true"
+          class="absolute bottom-6 left-3 top-6 w-px bg-gradient-to-b from-zinc-300 via-amber-500/40 to-emerald-500/60 dark:from-white/15 dark:via-amber-400/35 dark:to-emerald-400/50 sm:left-4"
+        ></div>
+
+        <div class="space-y-5">
         {milestones.map((item, idx) => {
           const style = KIND_STYLES[item.statusKind];
           return (
@@ -279,6 +281,7 @@ const KIND_STYLES: Record<
             </div>
           </article>
         </div>
+        </div>
       </div>
 
       {showTargetsGrid && (
@@ -297,46 +300,67 @@ const KIND_STYLES: Record<
             </span>
           </div>
 
-          <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {snapshot.evaluations.map((ev) => (
-              <div
-                class:list={[
-                  'flex flex-col justify-between rounded-2xl border p-4 transition-colors',
-                  ev.unlocked
-                    ? 'border-emerald-500/45 bg-emerald-500/[0.06] dark:border-emerald-400/40 dark:bg-emerald-400/[0.06]'
-                    : 'border-zinc-200 bg-zinc-50/70 dark:border-white/10 dark:bg-white/[0.02]',
-                ]}
-              >
-                <div>
-                  <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
-                    <span class="font-bold text-zinc-600 dark:text-zinc-400">
-                      {ev.spec.threshold} {ev.spec.unitLabel}
-                    </span>
+          <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:auto-rows-fr lg:grid-cols-3">
+            {snapshot.evaluations.map((ev) => {
+              const remaining = Math.max(0, ev.spec.threshold - ev.currentValue);
+              return (
+                <div
+                  class:list={[
+                    'flex h-full flex-col justify-between rounded-2xl border p-4 transition-colors',
+                    ev.unlocked
+                      ? 'border-emerald-500/45 bg-emerald-500/[0.06] dark:border-emerald-400/40 dark:bg-emerald-400/[0.06]'
+                      : 'border-zinc-200 bg-zinc-50/70 dark:border-white/10 dark:bg-white/[0.02]',
+                  ]}
+                >
+                  <div>
+                    <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
+                      <span class="font-bold text-zinc-600 dark:text-zinc-400">
+                        {ev.spec.threshold} {ev.spec.unitLabel}
+                      </span>
+                      {ev.unlocked ? (
+                        <span class="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 font-bold text-emerald-700 dark:text-emerald-300">
+                          UNLOCKED
+                        </span>
+                      ) : (
+                        <span class="shrink-0 rounded-full bg-zinc-200/80 px-2 py-0.5 font-semibold text-zinc-600 dark:bg-white/10 dark:text-zinc-400">
+                          {ev.currentValue}/{ev.spec.threshold}
+                        </span>
+                      )}
+                    </div>
+                    <h4 class="mt-2.5 text-sm font-bold leading-snug text-zinc-950 dark:text-zinc-50">
+                      {ev.spec.title}
+                    </h4>
+                    <p class="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                      {ev.spec.description}
+                    </p>
+                  </div>
+
+                  <div class="mt-4 border-t border-zinc-200/80 pt-3 dark:border-white/10">
                     {ev.unlocked ? (
-                      <span class="rounded-full bg-emerald-500/15 px-2 py-0.5 font-bold text-emerald-700 dark:text-emerald-300">
-                        UNLOCKED
-                      </span>
+                      <div class="flex items-center justify-between gap-2 font-mono text-[10px] text-emerald-700 dark:text-emerald-300">
+                        <span class="truncate">
+                          {ev.achievedAt ? `Tercapai · ${formatMilestoneDate(ev.achievedAt)}` : 'Tercapai'}
+                        </span>
+                        <span class="shrink-0 font-bold">100%</span>
+                      </div>
                     ) : (
-                      <span class="rounded-full bg-zinc-200/80 px-2 py-0.5 font-semibold text-zinc-600 dark:bg-white/10 dark:text-zinc-400">
-                        {ev.currentValue}/{ev.spec.threshold}
-                      </span>
+                      <div>
+                        <div class="mb-1.5 flex items-center justify-between gap-2 font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+                          <span>Kurang {remaining} lagi</span>
+                          <span class="font-semibold">{ev.progressPercent}%</span>
+                        </div>
+                        <div class="h-1 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-white/10">
+                          <div
+                            class="h-full rounded-full bg-emerald-500/75 dark:bg-emerald-400/70"
+                            style={`width: ${Math.max(4, ev.progressPercent)}%`}
+                          ></div>
+                        </div>
+                      </div>
                     )}
                   </div>
-                  <h4 class="mt-2 text-sm font-bold text-zinc-950 dark:text-zinc-50">
-                    {ev.spec.title}
-                  </h4>
-                  <p class="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                    {ev.spec.description}
-                  </p>
                 </div>
-
-                {ev.unlocked && ev.achievedAt && (
-                  <p class="mt-3 font-mono text-[10px] text-emerald-700 dark:text-emerald-300">
-                    Tercapai · {formatMilestoneDate(ev.achievedAt)}
-                  </p>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
