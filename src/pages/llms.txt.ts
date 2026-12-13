@@ -32,6 +32,7 @@ export const GET: APIRoute = async ({ locals }) => {
 - Source Repository: https://github.com/karawangdev/karawangdev-web (MIT License)
 - Instagram: https://instagram.com/karawangdev
 - LinkedIn: https://www.linkedin.com/company/karawangdev
+- Event Calendar (Luma): https://luma.com/karawangdev
 
 ## Statistik Ringkas
 - Registered Members: ${memberCount}
