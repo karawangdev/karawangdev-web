@@ -259,16 +259,21 @@ const totalCount = roleBadges.length + unlockedAchievements.length;
 </div>
 
 {/* Modal for Mobile Tap / Locked Targets / GitHub README Embed */}
-<dialog
+<div
   id="kd-badges-modal"
-  class="m-auto w-[min(92vw,720px)] max-h-[86vh] overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-black/65 backdrop:backdrop-blur-sm dark:border-white/15 dark:bg-zinc-950 dark:text-zinc-100"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="kd-badges-modal-title"
+  aria-hidden="true"
+  class="fixed inset-0 z-[120] hidden items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
 >
+  <div class="w-full max-w-[720px] max-h-[86vh] overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl dark:border-white/15 dark:bg-zinc-950 dark:text-zinc-100">
   <div class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-zinc-200 bg-white/95 px-6 py-4 backdrop-blur dark:border-white/10 dark:bg-zinc-950/95">
     <div>
       <p class="font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
         KARAWANGDEV // ACHIEVEMENTS
       </p>
-      <h2 class="mt-0.5 text-base font-bold text-zinc-950 dark:text-zinc-50">
+      <h2 id="kd-badges-modal-title" class="mt-0.5 text-base font-bold text-zinc-950 dark:text-zinc-50">
         Badges @{username} ({unlockedAchievements.length}/{achievements.length})
       </h2>
     </div>
@@ -413,23 +418,51 @@ const totalCount = roleBadges.length + unlockedAchievements.length;
       </div>
     </div>
   </div>
-</dialog>
+  </div>
+</div>
 
 <script>
-  const dialog = document.getElementById('kd-badges-modal') as HTMLDialogElement | null;
-  const closeBtn = document.getElementById('kd-badges-modal-close');
+  const modal = document.getElementById('kd-badges-modal') as HTMLDivElement | null;
+  const closeBtn = document.getElementById('kd-badges-modal-close') as HTMLButtonElement | null;
   const triggers = document.querySelectorAll('[data-open-badges-modal]');
   const embedBtn = document.getElementById('copy-github-badges-snippet') as HTMLButtonElement | null;
 
+  if (modal && modal.parentElement !== document.body) {
+    document.body.appendChild(modal);
+  }
+
+  let prevBodyOverflow = '';
+
+  const openModal = () => {
+    if (!modal) return;
+    prevBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    modal.setAttribute('aria-hidden', 'false');
+    closeBtn?.focus();
+  };
+
+  const closeModal = () => {
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = prevBodyOverflow;
+  };
+
   triggers.forEach((el) => {
-    el.addEventListener('click', () => {
-      dialog?.showModal();
-    });
+    el.addEventListener('click', openModal);
   });
 
-  closeBtn?.addEventListener('click', () => dialog?.close());
-  dialog?.addEventListener('click', (e) => {
-    if (e.target === dialog) dialog.close();
+  closeBtn?.addEventListener('click', closeModal);
+  modal?.addEventListener('click', (e) => {
+    if (e.target === modal) closeModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+      closeModal();
+    }
   });
 
   embedBtn?.addEventListener('click', async () => {

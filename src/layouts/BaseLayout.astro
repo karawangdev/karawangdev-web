@@ -561,14 +561,16 @@ const allSchemas = [
                 ry += dy * 0.22;
               }
 
+              const hasTopLayerDialog = Boolean(document.querySelector('dialog:modal'));
+              const showCustom = cursorVisible && !isTextField && !hasTopLayerDialog;
               const ringScale = isTextField ? 0.5 : isPressed ? 0.82 : isHovering ? 1.55 : 1;
               const dotScale = isTextField ? 0 : isPressed ? 1.35 : isHovering ? 0.65 : 1;
 
               cursorDot.style.transform = `translate3d(${tx}px, ${ty}px, 0) translate(-50%, -50%) scale(${dotScale})`;
-              cursorDot.style.opacity = cursorVisible && !isTextField ? '1' : '0';
+              cursorDot.style.opacity = showCustom ? '1' : '0';
 
               cursorRing.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%) scale(${ringScale})`;
-              cursorRing.style.opacity = cursorVisible && !isTextField ? '1' : '0';
+              cursorRing.style.opacity = showCustom ? '1' : '0';
 
               cursorRing.classList.toggle('border-emerald-400', isHovering);
               cursorRing.classList.toggle('bg-emerald-500/10', isHovering);
@@ -581,6 +583,13 @@ const allSchemas = [
             };
 
             const syncHoverState = (target: EventTarget | null) => {
+              const hasTopLayerDialog = Boolean(document.querySelector('dialog:modal'));
+              document.documentElement.classList.toggle('kd-custom-cursor', cursorVisible && !hasTopLayerDialog);
+              if (hasTopLayerDialog) {
+                cursorDot.style.opacity = '0';
+                cursorRing.style.opacity = '0';
+                return;
+              }
               if (!(target instanceof Element)) return;
               isTextField = Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
               isHovering =
@@ -652,12 +661,12 @@ const allSchemas = [
     <div
       id="kd-cursor-ring"
       aria-hidden="true"
-      class="pointer-events-none fixed left-0 top-0 z-[90] h-7 w-7 rounded-full border border-emerald-600/60 opacity-0 transition-[opacity,background-color,border-color] duration-150 will-change-transform dark:border-emerald-400/60"
+      class="pointer-events-none fixed left-0 top-0 z-[9998] h-7 w-7 rounded-full border border-emerald-600/60 opacity-0 transition-[opacity,background-color,border-color] duration-150 will-change-transform dark:border-emerald-400/60"
     ></div>
     <div
       id="kd-cursor-dot"
       aria-hidden="true"
-      class="pointer-events-none fixed left-0 top-0 z-[91] h-1.5 w-1.5 rounded-full bg-emerald-600 opacity-0 shadow-[0_0_8px_rgba(16,185,129,0.85)] transition-opacity duration-150 will-change-transform dark:bg-emerald-400"
+      class="pointer-events-none fixed left-0 top-0 z-[9999] h-1.5 w-1.5 rounded-full bg-emerald-600 opacity-0 shadow-[0_0_8px_rgba(16,185,129,0.85)] transition-opacity duration-150 will-change-transform dark:bg-emerald-400"
     ></div>
 
     <script>
