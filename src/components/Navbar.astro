@@ -1,6 +1,5 @@
 ---
 import { isMemberAdmin } from '../lib/db';
-import SecretTerminal from './SecretTerminal';
 
 interface Props {
   user: {
@@ -338,9 +337,94 @@ const isAdmin = user?.id && db ? await isMemberAdmin(db, user.id) : false;
   </div>
 </header>
 
-<SecretTerminal client:idle username={user?.username ?? null} userId={user?.id ?? null} />
+<div
+  id="kd-terminal-root"
+  data-username={user?.username ?? ''}
+  data-user-id={user?.id != null ? String(user.id) : ''}
+></div>
 
 <script>
+  const terminalRootEl = document.getElementById('kd-terminal-root');
+  let terminalBooted = false;
+  let lastBacktickAt = 0;
+  let typedBuffer = '';
+
+  const bootSecretTerminal = async (openImmediately = true) => {
+    if (!terminalRootEl) return;
+    if (terminalBooted) {
+      if (openImmediately) {
+        window.dispatchEvent(new CustomEvent('kd-terminal:open'));
+      }
+      return;
+    }
+    terminalBooted = true;
+    const win = window as Window & { __kdOpenTerminal?: boolean };
+    if (openImmediately) win.__kdOpenTerminal = true;
+    try {
+      const [{ createElement }, { createRoot }, { default: SecretTerminal }] = await Promise.all([
+        import('react'),
+        import('react-dom/client'),
+        import('./SecretTerminal'),
+      ]);
+      const uname = terminalRootEl.dataset.username || null;
+      const uidRaw = terminalRootEl.dataset.userId;
+      const uid = uidRaw ? Number(uidRaw) : null;
+      createRoot(terminalRootEl).render(
+        createElement(SecretTerminal, {
+          username: uname,
+          userId: uid !== null && Number.isFinite(uid) ? uid : null,
+        })
+      );
+    } catch {
+      terminalBooted = false;
+    }
+  };
+
+  window.addEventListener('kd-terminal:open', () => {
+    if (!terminalBooted) void bootSecretTerminal(true);
+  });
+
+  if ((window as Window & { __kdOpenTerminal?: boolean }).__kdOpenTerminal) {
+    void bootSecretTerminal(true);
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (terminalBooted) return;
+    const target = e.target as HTMLElement | null;
+    const isEditable =
+      target instanceof HTMLElement &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable);
+
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      void bootSecretTerminal(true);
+      return;
+    }
+    if (isEditable || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === '`') {
+      const now = Date.now();
+      if (now - lastBacktickAt < 450) {
+        e.preventDefault();
+        lastBacktickAt = 0;
+        void bootSecretTerminal(true);
+      } else {
+        lastBacktickAt = now;
+      }
+      return;
+    }
+    if (e.key.length === 1 && /^[a-z]$/i.test(e.key)) {
+      typedBuffer = (typedBuffer + e.key.toLowerCase()).slice(-4);
+      if (typedBuffer === 'sudo') {
+        typedBuffer = '';
+        void bootSecretTerminal(true);
+      }
+    } else {
+      typedBuffer = '';
+    }
+  });
   const themeBtn = document.getElementById('theme-toggle');
   themeBtn?.addEventListener('click', () => {
     const isDarkNow = document.documentElement.classList.toggle('dark');
