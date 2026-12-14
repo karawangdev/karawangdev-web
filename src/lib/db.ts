@@ -1,4 +1,5 @@
 import { computeBuilderScore, getKarawangCodingShift } from './member';
+import { getAchievedMilestones, type AchievedMilestoneRow } from './milestones';
 import {
   inferShowcaseTopic,
   isValidShowcaseTopic,
@@ -1413,10 +1414,59 @@ export interface AdminMemberRow {
   avatar_url: string | null;
   role: string | null;
   zone: string | null;
+  availability: string;
   is_admin: number;
   community_badges: string;
   created_at: string;
   project_count: number;
+  referral_count: number;
+}
+
+export interface AdminProjectFeedbackItem {
+  id: number;
+  project_id: number;
+  project_name: string;
+  project_slug: string;
+  landing_slug: string | null;
+  member_id: number;
+  username: string;
+  author_name: string | null;
+  tag: ProjectFeedbackTag;
+  message: string;
+  created_at: string;
+}
+
+export interface AdminProjectPageRow {
+  id: number;
+  project_id: number;
+  project_name: string;
+  author_username: string | null;
+  slug: string;
+  preset: string;
+  accent: string;
+  is_published: number;
+  updated_at: string;
+}
+
+export interface AdminApiKeyRow {
+  id: number;
+  member_id: number;
+  github_username: string;
+  name: string;
+  key_prefix: string;
+  key_last4: string;
+  scopes: string;
+  is_active: number;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
+
+export interface AdminDashboardStats {
+  upvoteCount: number;
+  rsvpCount: number;
+  devlogCount: number;
+  feedbackCount: number;
 }
 
 export type WebReleaseStatus = 'draft' | 'queued' | 'published';
@@ -1460,6 +1510,12 @@ export interface AdminDashboardData {
   members: AdminMemberRow[];
   releases: WebReleaseItem[];
   jobs: CommunityJobItem[];
+  devlogs: DevlogItem[];
+  feedbacks: AdminProjectFeedbackItem[];
+  projectPages: AdminProjectPageRow[];
+  achievedMilestones: AchievedMilestoneRow[];
+  apiKeys: AdminApiKeyRow[];
+  stats: AdminDashboardStats;
 }
 
 export type JobType = 'fulltime' | 'parttime' | 'freelance' | 'internship';
@@ -1536,7 +1592,21 @@ export async function isMemberAdmin(db: D1Database, memberId: number): Promise<b
 }
 
 export async function getAdminDashboardData(db: D1Database): Promise<AdminDashboardData> {
-  const [applicationsRes, partnersRes, events, projectsRes, membersRes, releasesRes, jobs] = await Promise.all([
+  const [
+    applicationsRes,
+    partnersRes,
+    events,
+    projectsRes,
+    membersRes,
+    releasesRes,
+    jobs,
+    devlogs,
+    feedbacksRes,
+    projectPagesRes,
+    achievedMilestones,
+    apiKeysRes,
+    countsRow,
+  ] = await Promise.all([
     db
       .prepare(
         `SELECT id, organization_name, contact_name, contact_handle, website_url, category, notes, status, created_at
@@ -1569,10 +1639,12 @@ export async function getAdminDashboardData(db: D1Database): Promise<AdminDashbo
       .prepare(
         `SELECT
            m.id, m.github_id, m.username, m.name, m.avatar_url, m.role, m.zone,
+           COALESCE(m.availability, '') AS availability,
            COALESCE(m.is_admin, 0) AS is_admin,
            COALESCE(m.community_badges, '') AS community_badges,
            m.created_at,
-           COUNT(p.id) AS project_count
+           COUNT(p.id) AS project_count,
+           (SELECT COUNT(*) FROM members r WHERE r.referred_by_id = m.id) AS referral_count
          FROM members m
          LEFT JOIN projects p ON LOWER(p.author_username) = LOWER(m.username) AND p.is_active = 1
          GROUP BY m.id
@@ -1592,6 +1664,54 @@ export async function getAdminDashboardData(db: D1Database): Promise<AdminDashbo
       .all<WebReleaseItem>()
       .catch(() => ({ results: [] as WebReleaseItem[] })),
     getAdminJobs(db),
+    getRecentDevlogs(db, { limit: 80 }),
+    db
+      .prepare(
+        `SELECT
+           f.id, f.project_id, p.name AS project_name, p.slug AS project_slug,
+           pp.slug AS landing_slug,
+           f.member_id, m.username, m.name AS author_name,
+           f.tag, f.message, f.created_at
+         FROM project_feedback f
+         JOIN projects p ON p.id = f.project_id
+         JOIN members m ON m.id = f.member_id
+         LEFT JOIN project_pages pp ON pp.project_id = p.id AND pp.is_published = 1
+         ORDER BY f.id DESC
+         LIMIT 100`
+      )
+      .all<AdminProjectFeedbackItem>()
+      .catch(() => ({ results: [] as AdminProjectFeedbackItem[] })),
+    db
+      .prepare(
+        `SELECT
+           pp.id, pp.project_id, p.name AS project_name, p.author_username,
+           pp.slug, pp.preset, pp.accent, pp.is_published, pp.updated_at
+         FROM project_pages pp
+         JOIN projects p ON p.id = pp.project_id
+         ORDER BY pp.updated_at DESC, pp.id DESC`
+      )
+      .all<AdminProjectPageRow>()
+      .catch(() => ({ results: [] as AdminProjectPageRow[] })),
+    getAchievedMilestones(db),
+    db
+      .prepare(
+        `SELECT id, member_id, github_username, name, key_prefix, key_last4, scopes, is_active, created_at, last_used_at, revoked_at
+         FROM api_keys
+         ORDER BY is_active DESC, id DESC
+         LIMIT 100`
+      )
+      .all<AdminApiKeyRow>()
+      .catch(() => ({ results: [] as AdminApiKeyRow[] })),
+    db
+      .prepare(
+        `SELECT
+           (SELECT COUNT(*) FROM project_upvotes) AS upvote_count,
+           (SELECT COUNT(*) FROM event_rsvps WHERE status != 'cancelled') AS rsvp_count,
+           (SELECT COUNT(*) FROM devlogs) AS devlog_count,
+           (SELECT COUNT(*) FROM project_feedback) AS feedback_count`
+      )
+      .first<{ upvote_count: number; rsvp_count: number; devlog_count: number; feedback_count: number }>()
+      .catch(() => null),
   ]);
 
   return {
@@ -1602,6 +1722,17 @@ export async function getAdminDashboardData(db: D1Database): Promise<AdminDashbo
     members: membersRes.results ?? [],
     releases: releasesRes.results ?? [],
     jobs,
+    devlogs,
+    feedbacks: feedbacksRes.results ?? [],
+    projectPages: projectPagesRes.results ?? [],
+    achievedMilestones,
+    apiKeys: apiKeysRes.results ?? [],
+    stats: {
+      upvoteCount: Number(countsRow?.upvote_count ?? 0),
+      rsvpCount: Number(countsRow?.rsvp_count ?? 0),
+      devlogCount: Number(countsRow?.devlog_count ?? 0),
+      feedbackCount: Number(countsRow?.feedback_count ?? 0),
+    },
   };
 }
 
@@ -2599,4 +2730,17 @@ export async function updateCommunityJobStatus(
 
 export async function deleteCommunityJob(db: D1Database, jobId: number): Promise<void> {
   await db.prepare('DELETE FROM community_jobs WHERE id = ?').bind(jobId).run();
+}
+
+export async function revokeAdminApiKey(db: D1Database, keyId: number): Promise<boolean> {
+  const res = await db
+    .prepare(`UPDATE api_keys SET is_active = 0, revoked_at = datetime('now') WHERE id = ? AND is_active = 1`)
+    .bind(keyId)
+    .run();
+  return Boolean(res.meta?.changes && res.meta.changes > 0);
+}
+
+export async function deleteAdminApiKey(db: D1Database, keyId: number): Promise<boolean> {
+  const res = await db.prepare('DELETE FROM api_keys WHERE id = ?').bind(keyId).run();
+  return Boolean(res.meta?.changes && res.meta.changes > 0);
 }

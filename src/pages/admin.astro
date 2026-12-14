@@ -17,6 +17,18 @@ if (user && !isAdmin) {
 }
 
 const initialData = isAdmin && db ? await getAdminDashboardData(db) : null;
+const integrationHealth = isAdmin
+  ? {
+      discordAnnouncements: Boolean(env?.DISCORD_WEBHOOK_ANNOUNCEMENTS),
+      discordWeeklyDigest: Boolean(env?.DISCORD_WEBHOOK_WEEKLY_DIGEST),
+      discordShowcase: Boolean(env?.DISCORD_WEBHOOK_SHOWCASE),
+      discordAdmin: Boolean(env?.DISCORD_WEBHOOK_ADMIN),
+      discordIntroduce: Boolean(env?.DISCORD_WEBHOOK_INTRODUCE),
+      cronSecret: Boolean(env?.CRON_SECRET),
+      githubOAuth: Boolean(env?.GITHUB_CLIENT_ID && env?.GITHUB_CLIENT_SECRET),
+      sessionSecret: Boolean(env?.SESSION_SECRET),
+    }
+  : null;
 ---
 
 <BaseLayout
@@ -27,7 +39,7 @@ const initialData = isAdmin && db ? await getAdminDashboardData(db) : null;
   <Navbar user={user} activePath="/admin" />
 
   <main class="min-h-screen bg-[#f5f6f4] pt-28 pb-24 text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
-    <div class="mx-auto max-w-6xl px-4 sm:px-8">
+    <div class="mx-auto max-w-7xl px-4 sm:px-8">
       <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
         00 // ADMIN OPERATIONS
       </p>
@@ -70,10 +82,11 @@ const initialData = isAdmin && db ? await getAdminDashboardData(db) : null;
             ← Kembali ke Home
           </a>
         </div>
-      ) : initialData ? (
+      ) : initialData && integrationHealth ? (
         <AdminConsole
           client:only="react"
           initialData={initialData}
+          integrationHealth={integrationHealth}
           currentUserId={user.id}
           currentUsername={user.username}
         />

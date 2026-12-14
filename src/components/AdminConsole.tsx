@@ -1,21 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Briefcase,
   CalendarPlus,
   Check,
   CheckCircle2,
   Download,
   ExternalLink,
-  FolderGit2,
-  Handshake,
-  Inbox,
   MapPin,
   Megaphone,
   Pencil,
   Plus,
   Send,
-  Shield,
-  ShieldCheck,
   Trash2,
   Users,
   X,
@@ -29,14 +23,21 @@ import type {
   WebReleaseItem,
   WebReleaseStatus,
 } from '../lib/db';
-import { getShowcaseTopicMeta, SHOWCASE_TOPICS } from '../lib/showcase';
-import { COMMUNITY_ROLE_BADGES, parseCommunityBadges } from '../lib/member';
+import { AUTO_MILESTONE_SPECS, buildAutoMilestoneSnapshot } from '../lib/milestones';
 import EventVenueMap from './EventVenueMap';
-
-type TabKey = 'applications' | 'partners' | 'events' | 'jobs' | 'releases' | 'projects' | 'members';
+import AdminSidebar from './admin/AdminSidebar';
+import AdminOverview from './admin/AdminOverview';
+import { AdminMembersPanel, AdminShowcasePanel } from './admin/AdminCommunityPanels';
+import {
+  AdminAutomationPanel,
+  AdminDevlogsPanel,
+  AdminMilestonesPanel,
+} from './admin/AdminOpsPanels';
+import type { AdminTabKey, IntegrationHealth } from './admin/types';
 
 interface Props {
   initialData: AdminDashboardData;
+  integrationHealth: IntegrationHealth;
   currentUserId: number;
   currentUsername: string;
 }
@@ -86,9 +87,14 @@ const VENUE_PRESETS = [
   },
 ];
 
-export default function AdminConsole({ initialData, currentUserId, currentUsername }: Props) {
+export default function AdminConsole({
+  initialData,
+  integrationHealth,
+  currentUserId,
+  currentUsername,
+}: Props) {
   const [data, setData] = useState<AdminDashboardData>(initialData);
-  const [tab, setTab] = useState<TabKey>('applications');
+  const [tab, setTab] = useState<AdminTabKey>('overview');
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -127,9 +133,6 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
   const [rsvpCheckinCode, setRsvpCheckinCode] = useState<string | null>(null);
   const [rsvpLoading, setRsvpLoading] = useState(false);
 
-  // Project filter
-  const [projectFilter, setProjectFilter] = useState<'all' | 'official' | 'member'>('all');
-
   // Web Release / Changelog form state
   const [editingReleaseId, setEditingReleaseId] = useState<number | null>(null);
   const [releaseVersion, setReleaseVersion] = useState('');
@@ -156,10 +159,23 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
     [data.jobs]
   );
 
-  const filteredProjects = useMemo(() => {
-    if (projectFilter === 'all') return data.projects;
-    return data.projects.filter((p) => p.category === projectFilter);
-  }, [data.projects, projectFilter]);
+  const activeApiKeysCount = useMemo(
+    () => (data.apiKeys ?? []).filter((k) => k.is_active === 1).length,
+    [data.apiKeys]
+  );
+
+  const unlockedMilestonesCount = useMemo(() => {
+    const activeProjectCount = data.projects.filter((p) => p.is_active === 1).length;
+    const realEventCount = data.events.filter((e) => Number(e.is_demo ?? 0) === 0).length;
+    return buildAutoMilestoneSnapshot(
+      {
+        members: data.members.length,
+        projects: activeProjectCount,
+        events: realEventCount,
+      },
+      data.achievedMilestones ?? []
+    ).unlockedCount;
+  }, [data.members.length, data.projects, data.events, data.achievedMilestones]);
 
   async function callAdminApi(endpoint: string, payload: Record<string, unknown>, key: string, successText: string) {
     setBusyKey(key);
@@ -519,128 +535,137 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
     }
   }
 
-  const tabs: { key: TabKey; label: string; count: number; badge?: number; icon: React.ReactNode }[] = [
-    { key: 'applications', label: 'Pengajuan Partner', count: data.applications.length, badge: pendingCount, icon: <Inbox className="h-3.5 w-3.5" /> },
-    { key: 'partners', label: 'Partners', count: data.partners.length, icon: <Handshake className="h-3.5 w-3.5" /> },
-    { key: 'events', label: 'Events', count: data.events.length, icon: <CalendarPlus className="h-3.5 w-3.5" /> },
-    { key: 'jobs', label: 'Jobs Board', count: (data.jobs ?? []).length, badge: pendingJobsCount, icon: <Briefcase className="h-3.5 w-3.5" /> },
-    { key: 'releases', label: 'Changelog & Rilis', count: (data.releases ?? []).length, badge: queuedReleaseCount, icon: <Megaphone className="h-3.5 w-3.5" /> },
-    { key: 'projects', label: 'Showcase Projects', count: data.projects.length, icon: <FolderGit2 className="h-3.5 w-3.5" /> },
-    { key: 'members', label: 'Members', count: data.members.length, icon: <Users className="h-3.5 w-3.5" /> },
-  ];
+  const TAB_TITLES: Record<AdminTabKey, { title: string; subtitle: string }> = {
+    overview: {
+      title: 'Overview Operasional',
+      subtitle: 'Ringkasan antrean moderasi, pertumbuhan komunitas, dan aktivitas terbaru.',
+    },
+    applications: {
+      title: 'Pengajuan Community Partner',
+      subtitle: 'Review dan setujui pengajuan kolaborasi komunitas, kampus, atau media partner.',
+    },
+    partners: {
+      title: 'Direktori Community Partners',
+      subtitle: 'Tambah, ubah, atau nonaktifkan logo & profil partner di website.',
+    },
+    events: {
+      title: 'Events, RSVP & Luma Sync',
+      subtitle: 'Kelola agenda meetup, pin peta venue, daftar peserta RSVP, dan export CSV.',
+    },
+    jobs: {
+      title: 'Moderasi Tech Jobs Board',
+      subtitle: 'Approve atau tolak lowongan & proyek freelance sebelum tayang di /jobs dan Discord.',
+    },
+    projects: {
+      title: 'Showcase, Landing /p/ & Feedback',
+      subtitle: 'Moderasi repositori showcase, halaman /p/[slug], dan komentar builder.',
+    },
+    devlogs: {
+      title: 'Moderasi Devlog Feed',
+      subtitle: 'Pantau kiriman harian /feed ("Lagi Ngoprek Apa?") dan hapus post yang melanggar.',
+    },
+    members: {
+      title: 'Members, Role Badges & Admin',
+      subtitle: 'Cari member, atur badge komunitas, dan kelola hak akses admin pengurus.',
+    },
+    milestones: {
+      title: 'Log Auto Milestones',
+      subtitle: 'Pantau target otomatis member, showcase, & meetup beserta sinkronisasi Discord.',
+    },
+    releases: {
+      title: 'Changelog & Friday Ship Notes',
+      subtitle: 'Kelola catatan rilis /changelog dan jadwal pengumuman otomatis Jumat 17:00 WIB.',
+    },
+    automation: {
+      title: 'Automation, Webhooks & API Keys',
+      subtitle: 'Kontrol manual Discord webhook, status secret environment, dan monitoring API key.',
+    },
+  };
 
   return (
-    <div className="mt-8 space-y-6">
-      {/* Telemetry KPI Row */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <div className="rounded-2xl border border-zinc-200 bg-white/85 p-4 dark:border-white/10 dark:bg-zinc-950/75">
-          <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Pending Partner</p>
-          <p className="mt-1 font-mono text-2xl font-black text-amber-600 dark:text-amber-400">{pendingCount}</p>
-        </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white/85 p-4 dark:border-white/10 dark:bg-zinc-950/75">
-          <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Active Partners</p>
-          <p className="mt-1 font-mono text-2xl font-black text-emerald-600 dark:text-emerald-400">
-            {data.partners.filter((p) => p.is_active === 1).length}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white/85 p-4 dark:border-white/10 dark:bg-zinc-950/75">
-          <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Events</p>
-          <p className="mt-1 font-mono text-2xl font-black text-zinc-950 dark:text-zinc-50">{data.events.length}</p>
-        </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white/85 p-4 dark:border-white/10 dark:bg-zinc-950/75">
-          <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Projects</p>
-          <p className="mt-1 font-mono text-2xl font-black text-zinc-950 dark:text-zinc-50">{data.projects.length}</p>
-        </div>
-        <div className="col-span-2 rounded-2xl border border-zinc-200 bg-white/85 p-4 dark:border-white/10 dark:bg-zinc-950/75 sm:col-span-1">
-          <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Members</p>
-          <p className="mt-1 font-mono text-2xl font-black text-zinc-950 dark:text-zinc-50">{data.members.length}</p>
-        </div>
-      </div>
+    <div className="mt-8 flex flex-col gap-6 lg:flex-row lg:items-start">
+      <AdminSidebar
+        activeTab={tab}
+        onSelect={setTab}
+        counts={{
+          applications: data.applications.length,
+          pendingApplications: pendingCount,
+          partners: data.partners.length,
+          events: data.events.length,
+          jobs: (data.jobs ?? []).length,
+          pendingJobs: pendingJobsCount,
+          projects: data.projects.length,
+          feedbacks: (data.feedbacks ?? []).length,
+          devlogs: (data.devlogs ?? []).length,
+          members: data.members.length,
+          unlockedMilestones: unlockedMilestonesCount,
+          totalMilestones: AUTO_MILESTONE_SPECS.length,
+          releases: (data.releases ?? []).length,
+          queuedReleases: queuedReleaseCount,
+          activeApiKeys: activeApiKeysCount,
+        }}
+      />
 
-      {/* Status Toast */}
-      {feedback && (
-        <div
-          role="status"
-          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 font-mono text-xs ${
-            feedback.type === 'ok'
-              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-              : 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'
-          }`}
-        >
-          <span>{feedback.text}</span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="opacity-70 hover:opacity-100"
-            aria-label="Tutup pesan"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* Discord Digest & Release Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 px-4 py-3 dark:bg-indigo-500/10">
-        <div className="text-xs">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-            Integrasi Webhook &amp; Jadwal Otomatis Discord
-          </p>
-          <p className="mt-0.5 text-zinc-600 dark:text-zinc-400">
-            Weekly Digest otomatis <strong>Senin 09:00 WIB</strong>. Friday Ship Notes (Update Web) otomatis <strong>Jumat 17:00 WIB</strong> (auto-skip jika antrean kosong).
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={busyKey !== null}
-            onClick={() => handleSendWebAnnouncement()}
-            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-emerald-500/45 bg-emerald-500/15 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-800 transition-colors hover:bg-emerald-500/25 disabled:opacity-50 dark:text-emerald-300"
-          >
-            <Megaphone className="h-3.5 w-3.5" />
-            <span>
-              {busyKey === 'web-announcement'
-                ? 'Mengirim...'
-                : `Kirim Update Jumat${queuedReleaseCount > 0 ? ` (${queuedReleaseCount})` : ''}`}
-            </span>
-          </button>
-          <button
-            type="button"
-            disabled={busyKey !== null}
-            onClick={handleSendWeeklyDigest}
-            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#5865F2] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#4752C4] disabled:opacity-50"
-          >
-            {busyKey === 'weekly-digest' ? 'Mengirim...' : 'Kirim Weekly Digest'}
-          </button>
-        </div>
-      </div>
-
-      {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-zinc-200 pb-4 dark:border-white/10">
-        {tabs.map((item) => {
-          const active = tab === item.key;
-          return (
+      <div className="min-w-0 flex-1 space-y-5">
+        {/* Contextual Section Header & Quick Discord Trigger */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white/90 px-5 py-4 dark:border-white/10 dark:bg-zinc-950/85">
+          <div>
+            <h2 className="text-lg font-black tracking-tight text-zinc-950 dark:text-zinc-50">
+              {TAB_TITLES[tab].title}
+            </h2>
+            <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+              {TAB_TITLES[tab].subtitle}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              key={item.key}
               type="button"
-              onClick={() => setTab(item.key)}
-              className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 font-mono text-xs font-semibold transition-all ${
-                active
-                  ? 'border-zinc-950 bg-zinc-950 text-zinc-50 dark:border-emerald-400 dark:bg-emerald-400 dark:text-zinc-950'
-                  : 'border-zinc-200 bg-white text-zinc-700 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-300'
-              }`}
+              disabled={busyKey !== null}
+              onClick={() => handleSendWebAnnouncement()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/45 bg-emerald-500/15 px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-800 transition-colors hover:bg-emerald-500/25 disabled:opacity-50 dark:text-emerald-300"
             >
-              {item.icon}
-              <span>{item.label}</span>
-              <span className="opacity-70">({item.count})</span>
-              {item.badge && item.badge > 0 ? (
-                <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-zinc-950">
-                  {item.badge}
-                </span>
-              ) : null}
+              <Megaphone className="h-3.5 w-3.5" />
+              <span>
+                {busyKey === 'web-announcement'
+                  ? 'Mengirim...'
+                  : `Update Jumat${queuedReleaseCount > 0 ? ` (${queuedReleaseCount})` : ''}`}
+              </span>
             </button>
-          );
-        })}
-      </div>
+            <button
+              type="button"
+              disabled={busyKey !== null}
+              onClick={handleSendWeeklyDigest}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#5865F2] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#4752C4] disabled:opacity-50"
+            >
+              {busyKey === 'weekly-digest' ? 'Mengirim...' : 'Weekly Digest'}
+            </button>
+          </div>
+        </div>
+
+        {/* Status Toast */}
+        {feedback && (
+          <div
+            role="status"
+            className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 font-mono text-xs ${
+              feedback.type === 'ok'
+                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'
+            }`}
+          >
+            <span>{feedback.text}</span>
+            <button
+              type="button"
+              onClick={() => setFeedback(null)}
+              className="opacity-70 hover:opacity-100"
+              aria-label="Tutup pesan"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* TAB 0: Overview */}
+        {tab === 'overview' && <AdminOverview data={data} onNavigate={setTab} />}
 
       {/* TAB 1: Partner Applications */}
       {tab === 'applications' && (
@@ -1811,266 +1836,41 @@ export default function AdminConsole({ initialData, currentUserId, currentUserna
         </section>
       )}
 
-      {/* TAB 4: Showcase Projects */}
+      {/* TAB 4+: Modular Community & Operations Panels */}
       {tab === 'projects' && (
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {(['all', 'official', 'member'] as const).map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setProjectFilter(f)}
-                className={`rounded-full border px-3 py-1 font-mono text-[11px] uppercase ${
-                  projectFilter === f
-                    ? 'border-emerald-500 bg-emerald-500/15 font-semibold text-emerald-700 dark:text-emerald-300'
-                    : 'border-zinc-200 text-zinc-600 dark:border-white/10 dark:text-zinc-400'
-                }`}
-              >
-                {f}
-              </button>
-            ))}
-          </div>
-
-          <div className="space-y-3">
-            {filteredProjects.map((proj) => (
-              <div
-                key={proj.id}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200 bg-white/90 p-4 dark:border-white/10 dark:bg-zinc-950/80 sm:flex-row sm:items-center"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
-                        proj.is_active === 1
-                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                          : 'bg-zinc-200 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
-                      }`}
-                    >
-                      {proj.is_active === 1 ? 'visible' : 'hidden'}
-                    </span>
-                    <span className="rounded-full border border-zinc-200 px-2 py-0.5 font-mono text-[10px] uppercase text-zinc-500 dark:border-white/10">
-                      {proj.category}
-                    </span>
-                    <span
-                      className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${getShowcaseTopicMeta(proj.topic).badgeClass}`}
-                    >
-                      {getShowcaseTopicMeta(proj.topic).label}
-                    </span>
-                    {proj.author_username && (
-                      <span className="font-mono text-[11px] text-zinc-500">@{proj.author_username}</span>
-                    )}
-                  </div>
-                  <h3 className="truncate text-sm font-bold text-zinc-950 dark:text-zinc-50">{proj.name}</h3>
-                  <a
-                    href={proj.repo_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-600 hover:underline dark:text-emerald-400"
-                  >
-                    {proj.repo_url} <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <select
-                    aria-label={`Ubah kategori ${proj.name}`}
-                    disabled={busyKey !== null}
-                    value={proj.topic || 'other'}
-                    onChange={(e) => {
-                      const nextTopic = e.target.value;
-                      const label = getShowcaseTopicMeta(nextTopic).label;
-                      void callAdminApi(
-                        '/api/admin/projects',
-                        { action: 'update', id: proj.id, topic: nextTopic },
-                        `proj-topic-${proj.id}`,
-                        `Kategori topik ${proj.name} diubah ke ${label}.`
-                      );
-                    }}
-                    className="rounded-full border border-zinc-300 bg-white px-3 py-1 font-mono text-[11px] text-zinc-700 hover:border-emerald-500/50 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200"
-                  >
-                    {SHOWCASE_TOPICS.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    disabled={busyKey !== null}
-                    onClick={() =>
-                      callAdminApi(
-                        '/api/admin/projects',
-                        { action: 'update', id: proj.id, is_active: proj.is_active === 1 ? 0 : 1 },
-                        `proj-vis-${proj.id}`,
-                        `Project ${proj.name} ${proj.is_active === 1 ? 'disembunyikan' : 'ditampilkan'}.`
-                      )
-                    }
-                    className="rounded-full border border-zinc-300 px-3 py-1 font-mono text-[11px] hover:bg-zinc-100 dark:border-white/15 dark:hover:bg-white/10"
-                  >
-                    {proj.is_active === 1 ? 'Sembunyikan' : 'Tampilkan'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyKey !== null}
-                    onClick={() =>
-                      callAdminApi(
-                        '/api/admin/projects',
-                        {
-                          action: 'update',
-                          id: proj.id,
-                          category: proj.category === 'official' ? 'member' : 'official',
-                        },
-                        `proj-cat-${proj.id}`,
-                        `Kategori ${proj.name} dipindahkan ke ${proj.category === 'official' ? 'member' : 'official'}.`
-                      )
-                    }
-                    className="rounded-full border border-zinc-300 px-3 py-1 font-mono text-[11px] hover:bg-zinc-100 dark:border-white/15 dark:hover:bg-white/10"
-                  >
-                    Jadikan {proj.category === 'official' ? 'Member' : 'Official'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyKey !== null}
-                    onClick={() =>
-                      callAdminApi(
-                        '/api/admin/projects',
-                        { action: 'delete', id: proj.id },
-                        `proj-del-${proj.id}`,
-                        `Project ${proj.name} dihapus permanen.`
-                      )
-                    }
-                    className="inline-flex items-center gap-1 rounded-full border border-red-500/30 px-2.5 py-1 font-mono text-[11px] text-red-600 hover:bg-red-500/10 dark:text-red-400"
-                    title="Hapus project"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+        <AdminShowcasePanel data={data} busyKey={busyKey} callAdminApi={callAdminApi} />
       )}
 
-      {/* TAB 5: Members & Admin Access */}
+      {tab === 'devlogs' && (
+        <AdminDevlogsPanel data={data} busyKey={busyKey} callAdminApi={callAdminApi} />
+      )}
+
       {tab === 'members' && (
-        <section className="space-y-3">
-          {data.members.map((m) => {
-            const isSelf = m.id === currentUserId;
-            const serial = `KRW-DEV-#${String(m.id).padStart(3, '0')}`;
-            const activeBadges = parseCommunityBadges(m.community_badges);
-            return (
-              <div
-                key={m.id}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200 bg-white/90 p-4 dark:border-white/10 dark:bg-zinc-950/80 lg:flex-row lg:items-center"
-              >
-                <div className="flex items-center gap-3.5">
-                  <img
-                    src={m.avatar_url || `https://github.com/${m.username}.png`}
-                    alt={m.username}
-                    className="h-10 w-10 rounded-full border border-zinc-200 object-cover dark:border-white/10"
-                  />
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <a
-                        href={`/u/${m.username}`}
-                        className="text-sm font-bold text-zinc-950 hover:text-emerald-600 dark:text-zinc-50 dark:hover:text-emerald-400"
-                      >
-                        {m.name || m.username}
-                      </a>
-                      <span className="font-mono text-[11px] text-zinc-500">@{m.username}</span>
-                      <span className="font-mono text-[10px] text-amber-600 dark:text-amber-300">{serial}</span>
-                      {m.is_admin === 1 && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
-                          <ShieldCheck className="h-3 w-3" /> Admin
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 font-mono text-[11px] text-zinc-500">
-                      {m.role || 'Developer'} · {m.zone || 'Karawang'} · {m.project_count} repo showcase
-                    </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-                        Role Badges:
-                      </span>
-                      {COMMUNITY_ROLE_BADGES.map((badge) => {
-                        const granted = activeBadges.includes(badge.id);
-                        return (
-                          <button
-                            key={badge.id}
-                            type="button"
-                            disabled={busyKey !== null}
-                            title={badge.description}
-                            onClick={() => {
-                              const next = granted
-                                ? activeBadges.filter((id) => id !== badge.id)
-                                : [...activeBadges, badge.id];
-                              void callAdminApi(
-                                '/api/admin/members',
-                                {
-                                  action: 'set_badges',
-                                  id: m.id,
-                                  community_badges: next,
-                                },
-                                `member-badge-${m.id}-${badge.id}`,
-                                granted
-                                  ? `Badge ${badge.label} dicabut dari @${m.username}.`
-                                  : `Badge ${badge.label} diberikan ke @${m.username}.`
-                              );
-                            }}
-                            className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold transition-colors disabled:opacity-50 ${
-                              granted
-                                ? badge.tone === 'gold'
-                                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                                  : badge.tone === 'violet'
-                                    ? 'border-violet-500/50 bg-violet-500/15 text-violet-700 dark:text-violet-300'
-                                    : badge.tone === 'sky'
-                                      ? 'border-sky-500/50 bg-sky-500/15 text-sky-700 dark:text-sky-300'
-                                      : 'border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                : 'border-zinc-200 text-zinc-500 hover:border-emerald-500/50 hover:text-zinc-800 dark:border-white/10 dark:text-zinc-400 dark:hover:text-zinc-200'
-                            }`}
-                          >
-                            {granted ? `✓ ${badge.label}` : `+ ${badge.label}`}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={busyKey !== null || isSelf}
-                    title={isSelf ? `Login aktif sebagai @${currentUsername}` : 'Ubah status admin member'}
-                    onClick={() =>
-                      callAdminApi(
-                        '/api/admin/members',
-                        { action: 'toggle_admin', id: m.id, is_admin: m.is_admin !== 1 },
-                        `member-admin-${m.id}`,
-                        m.is_admin === 1
-                          ? `Akses admin @${m.username} dicabut.`
-                          : `@${m.username} sekarang memiliki akses admin.`
-                      )
-                    }
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-semibold transition-colors disabled:opacity-45 ${
-                      m.is_admin === 1
-                        ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300'
-                        : 'border-zinc-300 text-zinc-700 hover:border-emerald-500/60 hover:text-emerald-700 dark:border-white/15 dark:text-zinc-300'
-                    }`}
-                  >
-                    <Shield className="h-3.5 w-3.5" />
-                    {isSelf
-                      ? 'Akun Kamu'
-                      : m.is_admin === 1
-                      ? 'Cabut Admin'
-                      : 'Jadikan Admin'}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </section>
+        <AdminMembersPanel
+          data={data}
+          currentUserId={currentUserId}
+          currentUsername={currentUsername}
+          busyKey={busyKey}
+          callAdminApi={callAdminApi}
+        />
       )}
+
+      {tab === 'milestones' && (
+        <AdminMilestonesPanel data={data} busyKey={busyKey} callAdminApi={callAdminApi} />
+      )}
+
+      {tab === 'automation' && (
+        <AdminAutomationPanel
+          data={data}
+          integrationHealth={integrationHealth}
+          busyKey={busyKey}
+          queuedReleaseCount={queuedReleaseCount}
+          callAdminApi={callAdminApi}
+          onSendWeeklyDigest={handleSendWeeklyDigest}
+          onSendWebAnnouncement={() => handleSendWebAnnouncement()}
+        />
+      )}
+      </div>
     </div>
   );
 }
