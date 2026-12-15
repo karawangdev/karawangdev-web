@@ -29,6 +29,12 @@ export const API_KEY_SCOPES = [
     badge: 'community:read',
     description: 'Akses API ekosistem komunitas, direktori member, dan leaderboard.',
   },
+  {
+    id: 'mcp:use',
+    label: 'KarawangDev MCP',
+    badge: 'mcp:use',
+    description: 'Akses remote MCP server untuk Cursor, Claude, VS Code, dan Antigravity (mcp.karawangdev.com).',
+  },
 ] as const;
 
 export type ApiKeyScopeId = (typeof API_KEY_SCOPES)[number]['id'];
