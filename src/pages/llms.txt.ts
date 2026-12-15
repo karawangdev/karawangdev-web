@@ -61,6 +61,9 @@ export const GET: APIRoute = async ({ locals }) => {
 
 ## Ekosistem Subdomain
 - [Open Karawang](https://open.karawangdev.com/): Portal data terbuka & Civic REST API Kabupaten Karawang (30 kecamatan, 309 desa/kelurahan, GeoJSON, kawasan industri, BPS 2025).
+- [Karawang Theme](https://theme.karawangdev.com/): Sistem warna developer khas Karawang (Sanggabuana, Pakisjaya, Industrial) untuk editor dan terminal.
+- [KarawangSans](https://font.karawangdev.com/): Font geometric sans-serif open-source (SIL OFL 1.1) dengan sudut chamfer 45°.
+- [KarawangDev MCP](https://mcp.karawangdev.com/): Server Model Context Protocol (MCP) resmi KarawangDev untuk AI coding assistant.
 - [Kara AI](https://ai.karawangdev.com/): Free AI API Gateway (OpenAI-compatible) & Playground untuk member komunitas IT & developer KarawangDev.
 `;
 
