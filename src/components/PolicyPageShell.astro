@@ -1,0 +1,153 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navbar from './Navbar.astro';
+import Footer from './Footer.astro';
+import { getSessionUser } from '../lib/auth';
+import { SITE_EMAIL, SITE_ORIGIN } from '../lib/site';
+
+export interface PolicySection {
+  code: string;
+  title: string;
+  body: string;
+  points?: string[];
+}
+
+interface Props {
+  title: string;
+  description: string;
+  path: '/coc' | '/privacy' | '/terms';
+  kicker: string;
+  headlinePrimary: string;
+  headlineAccent: string;
+  lead: string;
+  updatedAt: string;
+  sections: PolicySection[];
+}
+
+const {
+  title,
+  description,
+  path,
+  kicker,
+  headlinePrimary,
+  headlineAccent,
+  lead,
+  updatedAt,
+  sections,
+} = Astro.props;
+
+const env = Astro.locals.runtime?.env;
+const user = await getSessionUser(Astro.cookies, env?.SESSION_SECRET);
+
+const schema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: title,
+    url: `${SITE_ORIGIN}${path}`,
+    description,
+    dateModified: updatedAt,
+    publisher: {
+      '@type': 'Organization',
+      name: 'KarawangDev',
+      url: SITE_ORIGIN,
+      email: SITE_EMAIL,
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
+      { '@type': 'ListItem', position: 2, name: title, item: `${SITE_ORIGIN}${path}` },
+    ],
+  },
+];
+
+const RELATED_DOCS = [
+  { href: '/coc', label: 'Code of Conduct' },
+  { href: '/privacy', label: 'Kebijakan Privasi' },
+  { href: '/terms', label: 'Ketentuan Layanan' },
+] as const;
+---
+
+<BaseLayout title={title} description={description} structuredData={schema}>
+  <Navbar user={user} activePath={path} />
+
+  <main class="relative min-h-screen overflow-hidden bg-[#f5f6f4] pt-28 pb-24 text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-0 opacity-35 dark:opacity-20"
+      style="background-image: radial-gradient(circle at 1px 1px, rgba(16,185,129,0.2) 1px, transparent 0); background-size: 28px 28px;"
+    ></div>
+
+    <div class="relative z-10 mx-auto max-w-5xl px-4 sm:px-8">
+      <section class="border-b border-zinc-200 pb-10 dark:border-white/10">
+        <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+          {kicker}
+        </p>
+        <h1 class="mt-3 text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
+          <span class="block">{headlinePrimary}</span>
+          <span class="block text-emerald-600 dark:text-emerald-400">{headlineAccent}</span>
+        </h1>
+        <p class="mt-5 max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-base">
+          {lead}
+        </p>
+        <div class="mt-6 flex flex-wrap items-center gap-2 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+          <span class="rounded-full border border-zinc-300 bg-white px-3 py-1 dark:border-white/15 dark:bg-zinc-950">
+            Diperbarui: {updatedAt}
+          </span>
+          {RELATED_DOCS.map((doc) => (
+            <a
+              href={doc.href}
+              class={`rounded-full border px-3 py-1 transition-colors ${
+                doc.href === path
+                  ? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'border-zinc-300 bg-white/70 hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-950/70'
+              }`}
+            >
+              {doc.label}
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <section class="mt-10 grid gap-6">
+        {sections.map((section) => (
+          <article class="rounded-2xl border border-zinc-200 bg-white/90 p-6 shadow-sm dark:border-white/10 dark:bg-zinc-950/80 dark:shadow-none sm:p-8">
+            <p class="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+              {section.code}
+            </p>
+            <h2 class="mt-2 text-lg font-bold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-xl">
+              {section.title}
+            </h2>
+            <p class="mt-2.5 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+              {section.body}
+            </p>
+            {section.points && section.points.length > 0 && (
+              <ul class="mt-4 space-y-2 border-t border-zinc-200/80 pt-4 text-sm text-zinc-700 dark:border-white/10 dark:text-zinc-300">
+                {section.points.map((point) => (
+                  <li class="flex items-start gap-2.5">
+                    <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
+        ))}
+      </section>
+
+      <section class="mt-10 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-6 dark:border-emerald-400/25">
+        <p class="font-mono text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+          Kontak Pelaporan &amp; Keamanan
+        </p>
+        <p class="mt-2 text-sm text-zinc-700 dark:text-zinc-300">
+          Untuk laporan pelanggaran kode etik, klaim hak cipta/takedown, penghapusan data akun, atau temuan celah keamanan (<a href="/.well-known/security.txt" class="font-mono underline hover:text-emerald-600 dark:hover:text-emerald-400">security.txt</a>), hubungi pengelola melalui <a href={`mailto:${SITE_EMAIL}`} class="font-mono font-semibold text-emerald-700 underline dark:text-emerald-300">{SITE_EMAIL}</a>.
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <Footer />
+</BaseLayout>

@@ -169,7 +169,11 @@ const partners = passedPartners ?? (db ? await getActivePartners(db) : []);
     <div class="mt-48 sm:mt-64 md:mt-0 flex flex-col items-center justify-between gap-2 pt-4 font-mono text-[11px] text-zinc-600 [text-shadow:0_2px_10px_rgba(240,242,239,0.95)] dark:text-zinc-400 dark:[text-shadow:0_2px_10px_rgba(5,5,7,1)] sm:flex-row">
       <p id="kd-footer-copy">© 2026 KarawangDev. Open-Source Community.</p>
       <p class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center">
-        <span>This web is open source</span>
+        <a href="/coc" class="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Code of Conduct</a>
+        <span aria-hidden="true" class="text-zinc-400 dark:text-zinc-600">·</span>
+        <a href="/privacy" class="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Privasi</a>
+        <span aria-hidden="true" class="text-zinc-400 dark:text-zinc-600">·</span>
+        <a href="/terms" class="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Ketentuan</a>
         <span aria-hidden="true" class="text-zinc-400 dark:text-zinc-600">·</span>
         <a
           href="https://github.com/karawangdev/karawangdev-web"

@@ -1,0 +1,49 @@
+---
+import PolicyPageShell, { type PolicySection } from '../components/PolicyPageShell.astro';
+
+const sections: PolicySection[] = [
+  {
+    code: '01 // PRINSIP DASAR',
+    title: 'Ruang Aman & Inklusif bagi Seluruh Talenta Karawang',
+    body: 'KarawangDev berkomitmen menjaga ekosistem komunitas IT yang profesional, ramah pemula, dan bebas diskriminasi baik di website karawangdev.com, meetup tatap muka, forum Discord, maupun repositori GitHub.',
+    points: [
+      'Perlakukan sesama engineer, pelajar SMK, mahasiswa, maupun mitra dengan respek tanpa memandang latar belakang teknis atau tingkat senioritas.',
+      'Berikan kritik kode atau masukan arsitektur secara konstruktif — serang argumen teknisnya, bukan orangnya.',
+      'Jaga ruang publik komunitas tetap bebas dari spam promosi agresif, MLM, judi online, dan konten NSFW.',
+    ],
+  },
+  {
+    code: '02 // PERILAKU YANG DILARANG',
+    title: 'Pelanggaran yang Tidak Ditoleransi',
+    body: 'Demi melindungi integritas komunitas dan seluruh pesertanya, tindakan berikut dilarang keras di seluruh kanal resmi KarawangDev:',
+    points: [
+      'Pelecehan verbal maupun visual, doxxing, ancaman, perundungan (bullying), atau ujaran kebencian.',
+      'Peniruan identitas (impersonation) pengelola, pembicara, atau partner resmi KarawangDev.',
+      'Penyalahgunaan API/endpoint, scraping berlebihan, spam upvote, atau percobaan eksploitasi celah tanpa koordinasi security.txt.',
+      'Memamerkan karya orang lain seolah milik sendiri atau menyisipkan malware/phishing di tautan showcase.',
+    ],
+  },
+  {
+    code: '03 // PENEGAKAN ATURAN',
+    title: 'Tindakan Moderasi Pengelola',
+    body: 'Pengelola dan admin KarawangDev berhak mengambil langkah perlindungan demi menjaga kenyamanan komunitas:',
+    points: [
+      'Peringatan langsung secara privat maupun penghapusan konten (devlog, job, proyek showcase, atau pengajuan partner) yang melanggar.',
+      'Pencabutan API key, pembatasan fitur RSVP, atau penangguhan/ban akun member atas pelanggaran berulang atau pelanggaran berat.',
+      'Pengeluaran peserta dari venue meetup luring maupun kanal daring jika mengganggu jalannya acara.',
+    ],
+  },
+];
+---
+
+<PolicyPageShell
+  title="Code of Conduct (Kode Etik) — KarawangDev"
+  description="Kode etik resmi komunitas IT & developer KarawangDev untuk acara meetup, Showcase, Devlog, Discord, dan repositori open-source."
+  path="/coc"
+  kicker="GOVERNANCE // CODE OF CONDUCT"
+  headlinePrimary="Kode Etik"
+  headlineAccent="Komunitas KarawangDev."
+  lead="Aturan main bersama untuk menjaga KarawangDev tetap sehat, profesional, saling menghargai, dan produktif untuk seluruh builder di Karawang."
+  updatedAt="2026-12-15"
+  sections={sections}
+/>

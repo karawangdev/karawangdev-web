@@ -33,6 +33,9 @@ export const GET: APIRoute = async ({ locals }) => {
     { path: '/feed', changefreq: 'daily', priority: '0.8', lastmod: today, image: null },
     { path: '/jobs', changefreq: 'daily', priority: '0.8', lastmod: today, image: null },
     { path: '/tree', changefreq: 'weekly', priority: '0.8', lastmod: today, image: null },
+    { path: '/coc', changefreq: 'monthly', priority: '0.5', lastmod: today, image: null },
+    { path: '/privacy', changefreq: 'monthly', priority: '0.5', lastmod: today, image: null },
+    { path: '/terms', changefreq: 'monthly', priority: '0.5', lastmod: today, image: null },
   ];
 
   let memberRows: { username: string; updated_at: string }[] = [];

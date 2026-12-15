@@ -1,6 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { handleWellKnownRequest, PUBLIC_DISCOVERY_LINK_HEADER } from './lib/agentDiscovery';
 import { setReferralCookie } from './lib/auth';
+import { applyEdgeSecurityGuard } from './lib/rate-limit';
 import { REDIRECT_TO_PRIMARY_HOSTS, SITE_DOMAIN } from './lib/site';
 
 const CACHEABLE_HTML_EXACT = new Set([
@@ -11,6 +12,9 @@ const CACHEABLE_HTML_EXACT = new Set([
   '/events',
   '/milestones',
   '/tree',
+  '/coc',
+  '/privacy',
+  '/terms',
 ]);
 
 const CACHEABLE_MACHINE_EXACT = new Set([
@@ -113,6 +117,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
     target.hostname = SITE_DOMAIN;
     target.port = '';
     return Response.redirect(target.toString(), 301);
+  }
+
+  const securityGuardResponse = applyEdgeSecurityGuard(request, url);
+  if (securityGuardResponse) {
+    securityGuardResponse.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+    securityGuardResponse.headers.set('X-Content-Type-Options', 'nosniff');
+    securityGuardResponse.headers.set('X-Frame-Options', 'SAMEORIGIN');
+    securityGuardResponse.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    securityGuardResponse.headers.set('Content-Security-Policy', NON_HTML_CSP);
+    return securityGuardResponse;
   }
 
   const refParam = url.searchParams.get('ref');

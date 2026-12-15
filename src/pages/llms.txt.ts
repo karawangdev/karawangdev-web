@@ -52,6 +52,9 @@ export const GET: APIRoute = async ({ locals }) => {
 - [Milestones](${SITE_ORIGIN}/milestones): Metrik pertumbuhan komunitas KarawangDev secara transparan.
 - [Changelog & Release Notes](${SITE_ORIGIN}/changelog): Catatan rilis fitur terbaru (Friday Ship Notes) website KarawangDev.
 - [Link-in-Bio Hub (/tree)](${SITE_ORIGIN}/tree): Halaman ringkas tautan resmi komunitas untuk Instagram, LinkedIn, Developer Pass, dan Discord.
+- [Code of Conduct (/coc)](${SITE_ORIGIN}/coc): Kode etik resmi komunitas KarawangDev.
+- [Kebijakan Privasi (/privacy)](${SITE_ORIGIN}/privacy): Kebijakan privasi data OAuth GitHub, cookie, dan API keys.
+- [Ketentuan Layanan (/terms)](${SITE_ORIGIN}/terms): Syarat penggunaan wajar (fair use), hak cipta, dan moderasi.
 
 ## Dokumen AI & Machine-Readable API
 - [llms-full.txt](${SITE_ORIGIN}/llms-full.txt): Daftar detail proyek open-source, partner komunitas, profil member publik, dan jadwal event.

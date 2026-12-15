@@ -1,0 +1,46 @@
+---
+import PolicyPageShell, { type PolicySection } from '../components/PolicyPageShell.astro';
+
+const sections: PolicySection[] = [
+  {
+    code: '01 // PENGGUNAAN LAYANAN',
+    title: 'Cakupan Ekosistem & Penggunaan Wajar (Fair Use)',
+    body: 'Layanan KarawangDev (karawangdev.com, open.karawangdev.com, ai.karawangdev.com, mcp.karawangdev.com, theme.karawangdev.com, font.karawangdev.com) disediakan gratis bagi developer dan masyarakat:',
+    points: [
+      'Pengguna API & MCP wajib mematuhi batas laju permintaan (rate limit) dan menggunakan API key pribadi secara bertanggung jawab.',
+      'Dilarang memanfaatkan gateway AI, open data, atau form publik untuk spam, serangan siber, atau distribusi konten ilegal di Indonesia.',
+      'Karya perangkat lunak open-source di bawah organisasi GitHub karawangdev tunduk pada lisensi masing-masing repositori (MIT atau SIL OFL 1.1).',
+    ],
+  },
+  {
+    code: '02 // KONTEN PENGGUNA & TAKEDOWN',
+    title: 'Hak Cipta & Moderasi Showcase / Lowongan / Partner',
+    body: 'Konten yang disubmit oleh member atau partner (proyek showcase, devlog, lowongan kerja, pengajuan partner) sepenuhnya menjadi tanggung jawab pengirimnya:',
+    points: [
+      'Pengelola KarawangDev tidak melakukan verifikasi hukum atas klaim komersial atau lowongan pihak ketiga, namun berhak meninjau dan menurunkan entri yang terindikasi penipuan atau melanggar hak cipta.',
+      'Pemegang hak cipta dapat mengajukan permintaan penghapusan (takedown) melalui hello@karawangdev.com dengan menyertakan bukti kepemilikan.',
+    ],
+  },
+  {
+    code: '03 // BATASAN TANGGUNG JAWAB',
+    title: 'Ketersediaan Layanan & Perubahan Ketentuan',
+    body: 'Layanan komunitas disediakan dalam kondisi "sebagaimana adanya" (as-is) dengan upaya terbaik menjaga keandalan infrastruktur:',
+    points: [
+      'Dataset Open Karawang disinkronkan dari sumber publik seperti BPS dan instansi daerah untuk keperluan edukasi dan pengembangan aplikasi; verifikasi resmi tetap merujuk instansi terkait.',
+      'Pengelola dapat memperbarui syarat dan ketentuan ini seiring pertumbuhan ekosistem KarawangDev dengan mencatat tanggal pembaruan terbaru di halaman ini.',
+    ],
+  },
+];
+---
+
+<PolicyPageShell
+  title="Ketentuan Layanan (Terms of Use) — KarawangDev"
+  description="Syarat penggunaan wajar (fair use), hak cipta, moderasi konten, dan batasan layanan ekosistem KarawangDev."
+  path="/terms"
+  kicker="GOVERNANCE // TERMS OF USE"
+  headlinePrimary="Ketentuan Layanan"
+  headlineAccent="& Penggunaan Wajar."
+  lead="Batasan penggunaan layanan web, API terbuka, gateway AI, MCP server, serta hak moderasi komunitas KarawangDev."
+  updatedAt="2026-12-15"
+  sections={sections}
+/>

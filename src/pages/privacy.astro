@@ -1,0 +1,47 @@
+---
+import PolicyPageShell, { type PolicySection } from '../components/PolicyPageShell.astro';
+
+const sections: PolicySection[] = [
+  {
+    code: '01 // DATA YANG DIKUMPULKAN',
+    title: 'Informasi Autentikasi GitHub & Profil Publik',
+    body: 'KarawangDev hanya menyimpan data minimal yang diperlukan untuk fitur komunitas saat kamu login atau berinteraksi dengan portal:',
+    points: [
+      'Login GitHub OAuth mengambil GitHub ID, username, nama tampilan, avatar URL, dan bio publik GitHub.',
+      'Data opsional yang kamu isi sendiri di halaman Settings/Profile (zona Karawang, role, afiliasi, stack, ketersediaan kerja, tautan sosial).',
+      'Data aktivitas sukarela di komunitas: proyek showcase, devlog, pendaftaran RSVP event, serta hash SHA-256 dari API key yang kamu buat.',
+    ],
+  },
+  {
+    code: '02 // COOKIE, TELEMETRI & API',
+    title: 'Penggunaan Cookie dan Perlindungan Request',
+    body: 'Portal berjalan di infrastruktur Cloudflare Pages dan Cloudflare D1 dengan pendekatan privasi minimal:',
+    points: [
+      'Cookie sesi (kd_session) ditandatangani secara kriptografis (HMAC) hanya untuk menjaga status login kamu secara stateless.',
+      'Endpoint publik memakai pembatasan laju (rate limiting) berbasis header IP jaringan sementara untuk mencegah spam, brute-force, dan DDoS tanpa menjual data ke pihak ketiga.',
+      'API key disimpan hanya dalam bentuk hash SHA-256 satu arah sehingga tidak bisa dibaca ulang dalam bentuk plaintext oleh siapa pun.',
+    ],
+  },
+  {
+    code: '03 // KONTROL PENGGUNA',
+    title: 'Hak Ubah, Revoke & Hapus Data',
+    body: 'Kamu memegang kendali penuh atas data profil dan akses integrasi milikmu:',
+    points: [
+      'Kamu dapat menyunting profil, menyembunyikan proyek showcase, atau me-revoke API key kapan saja lewat dashboard member.',
+      'Kamu dapat meminta penghapusan akun beserta data pribadi terkait melalui email resmi hello@karawangdev.com.',
+    ],
+  },
+];
+---
+
+<PolicyPageShell
+  title="Kebijakan Privasi (Privacy Policy) — KarawangDev"
+  description="Penjelasan transparan mengenai data GitHub OAuth, cookie sesi, hash API key, dan perlindungan privasi pengguna di ekosistem KarawangDev."
+  path="/privacy"
+  kicker="GOVERNANCE // PRIVACY POLICY"
+  headlinePrimary="Kebijakan Privasi"
+  headlineAccent="& Keamanan Data."
+  lead="Bagaimana KarawangDev mengumpulkan, melindungi, dan membatasi penggunaan data member serta pengunjung di seluruh portal dan API."
+  updatedAt="2026-12-15"
+  sections={sections}
+/>
