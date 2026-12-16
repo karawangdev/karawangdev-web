@@ -1,0 +1,193 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+import CommunityPartners from '../components/CommunityPartners.astro';
+import PartnerApplyModal from '../components/PartnerApplyModal';
+import { getSessionUser } from '../lib/auth';
+import { getActivePartners } from '../lib/db';
+import { SITE_ORIGIN } from '../lib/site';
+
+const env = Astro.locals.runtime?.env;
+const db = env?.DB;
+
+const [user, partners] = await Promise.all([
+  getSessionUser(Astro.cookies, env?.SESSION_SECRET),
+  db ? getActivePartners(db) : Promise.resolve([]),
+]);
+
+const partnershipSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: 'Partnership & Kolaborasi — KarawangDev',
+  url: `${SITE_ORIGIN}/partnership`,
+  description:
+    'Program kemitraan KarawangDev untuk komunitas teknologi, kampus, platform edukasi, media partner, dan sponsor event di Karawang.',
+};
+
+const partnershipTypes = [
+  {
+    code: '01 // COMMUNITY PARTNER',
+    title: 'Community Partner',
+    summary:
+      'Kolaborasi program antar komunitas, platform belajar, atau ekosistem developer.',
+    examples: [
+      'Tukar speaker atau pemateri untuk meetup dan workshop',
+      'Co-host acara belajar bersama atau sesi sharing teknis',
+      'Akses beasiswa, voucher kelas, atau program untuk member',
+    ],
+  },
+  {
+    code: '02 // MEDIA PARTNER',
+    title: 'Media Partner',
+    summary:
+      'Publikasi silang untuk memperluas jangkauan informasi acara dan kegiatan teknologi.',
+    examples: [
+      'Repost poster dan informasi agenda di kanal masing-masing',
+      'Penempatan logo partner di materi publikasi acara',
+      'Liputan atau dokumentasi singkat pasca-acara',
+    ],
+  },
+  {
+    code: '03 // EVENT & VENUE SPONSOR',
+    title: 'Event & Venue Sponsor',
+    summary:
+      'Dukungan operasional untuk penyelenggaraan meetup, hackathon, atau workshop tatap muka.',
+    examples: [
+      'Penyediaan ruang meetup atau coworking di area Karawang',
+      'Dukungan konsumsi, merchandise, atau doorprize peserta',
+      'Slot pengenalan produk atau program di pembukaan acara',
+    ],
+  },
+];
+---
+
+<BaseLayout
+  title="Partnership & Kolaborasi | KarawangDev"
+  description="Skema kemitraan KarawangDev untuk Community Partner, Media Partner, dan Event/Venue Sponsor di ekosistem developer Karawang."
+  breadcrumbs={[{ name: 'Partnership' }]}
+  structuredData={partnershipSchema}
+>
+  <Navbar user={user} activePath="/partnership" />
+
+  <main class="relative min-h-screen overflow-hidden bg-[#f5f6f4] pt-28 pb-24 text-zinc-900 transition-colors duration-300 dark:bg-[#050507] dark:text-zinc-100">
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-0 opacity-35 dark:opacity-20"
+      style="background-image: radial-gradient(circle at 1px 1px, rgba(16,185,129,0.22) 1px, transparent 0); background-size: 28px 28px;"
+    ></div>
+
+    <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-8">
+      <!-- Header -->
+      <div class="border-b border-zinc-200 pb-8 dark:border-white/10">
+        <p class="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+          ECOSYSTEM // PARTNERSHIP
+        </p>
+        <h1 class="mt-2 text-3xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-5xl">
+          Program Kemitraan
+        </h1>
+        <p class="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-base">
+          KarawangDev terbuka untuk kolaborasi dengan komunitas teknologi, kampus, platform edukasi, dan perusahaan di sekitar Karawang.
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <button
+            type="button"
+            id="partnership-apply-btn"
+            class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-white transition hover:bg-emerald-500"
+          >
+            Ajukan Partnership +
+          </button>
+          <a
+            href="/events"
+            class="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-zinc-800 transition hover:border-emerald-500/50 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200"
+          >
+            Lihat Agenda Event
+          </a>
+        </div>
+      </div>
+
+      <!-- Skema Kemitraan -->
+      <section class="mt-12">
+        <div class="mb-6">
+          <h2 class="text-xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-2xl">
+            Skema Kolaborasi
+          </h2>
+          <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+            Pilih bentuk kerja sama yang paling sesuai dengan kebutuhan tim atau organisasi Anda.
+          </p>
+        </div>
+
+        <div class="grid gap-6 md:grid-cols-3">
+          {partnershipTypes.map((item) => (
+            <article class="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-6 dark:border-white/10 dark:bg-zinc-900/70">
+              <div>
+                <p class="font-mono text-[11px] font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+                  {item.code}
+                </p>
+                <h3 class="mt-2 text-lg font-extrabold text-zinc-950 dark:text-zinc-50">
+                  {item.title}
+                </h3>
+                <p class="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  {item.summary}
+                </p>
+                <ul class="mt-4 space-y-2 border-t border-zinc-100 pt-4 text-xs text-zinc-700 dark:border-white/10 dark:text-zinc-300">
+                  {item.examples.map((ex) => (
+                    <li class="flex items-start gap-2">
+                      <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
+                      <span>{ex}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <!-- Give & Take -->
+      <section class="mt-12 grid gap-6 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-white/10 dark:bg-zinc-900/70 md:grid-cols-2 md:p-8">
+        <div>
+          <p class="font-mono text-[11px] font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+            VALUE EXCHANGE
+          </p>
+          <h2 class="mt-2 text-xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50">
+            Yang Kami Tawarkan
+          </h2>
+          <ul class="mt-4 space-y-2.5 text-sm text-zinc-700 dark:text-zinc-300">
+            <li>• Akses langsung ke komunitas developer, mahasiswa IT, dan pekerja teknologi di Karawang.</li>
+            <li>• Promosi program, kelas, atau lowongan melalui kanal resmi dan sesi meetup KarawangDev.</li>
+            <li>• Penempatan logo dan tautan resmi pada halaman website serta materi publikasi acara.</li>
+          </ul>
+        </div>
+        <div class="border-t border-zinc-200 pt-6 dark:border-white/10 md:border-t-0 md:border-l md:pt-0 md:pl-8">
+          <p class="font-mono text-[11px] font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+            NEEDS &amp; SUPPORT
+          </p>
+          <h2 class="mt-2 text-xl font-black uppercase tracking-tight text-zinc-950 dark:text-zinc-50">
+            Dukungan yang Dibutuhkan
+          </h2>
+          <ul class="mt-4 space-y-2.5 text-sm text-zinc-700 dark:text-zinc-300">
+            <li>• Dukungan speaker atau mentor untuk sesi meetup dan workshop teknis.</li>
+            <li>• Publikasi bersama untuk memperluas jangkauan acara komunitas lokal.</li>
+            <li>• Dukungan ruang acara (venue), merchandise, atau beasiswa belajar bagi member.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Active Partners List -->
+      <section class="mt-12">
+        <CommunityPartners partners={partners} />
+      </section>
+    </div>
+  </main>
+
+  <PartnerApplyModal client:load />
+  <Footer partners={partners} />
+</BaseLayout>
+
+<script>
+  const applyBtn = document.getElementById('partnership-apply-btn');
+  applyBtn?.addEventListener('click', () => {
+    window.dispatchEvent(new CustomEvent('partner-apply:open'));
+  });
+</script>
