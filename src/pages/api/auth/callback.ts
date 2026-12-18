@@ -12,7 +12,7 @@ import {
   setMemberReferredBy,
   upsertMemberWithStatus,
 } from '../../../lib/db';
-import { notifyDiscordNewMember, scheduleDiscordTask } from '../../../lib/discord';
+import { deliverDiscordNow, notifyDiscordNewMember, scheduleDiscordTask } from '../../../lib/discord';
 import { checkAndSyncMilestones } from '../../../lib/milestones';
 
 interface GitHubTokenResponse {
@@ -102,8 +102,7 @@ export const GET: APIRoute = async ({ locals, cookies, url, redirect }) => {
       }
     }
 
-    scheduleDiscordTask(
-      locals,
+    await deliverDiscordNow(
       notifyDiscordNewMember(env, {
         memberId,
         username: ghUser.login,
@@ -111,7 +110,8 @@ export const GET: APIRoute = async ({ locals, cookies, url, redirect }) => {
         avatarUrl: ghUser.avatar_url,
         bio: ghUser.bio,
         invitedByUsername,
-      })
+      }),
+      'member-onboarding'
     );
     scheduleDiscordTask(locals, checkAndSyncMilestones(env.DB, env));
   }

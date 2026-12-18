@@ -6,7 +6,7 @@ import {
   getCommunityJobById,
   updateCommunityJobStatus,
 } from '../../../lib/db';
-import { notifyDiscordJobApproved, scheduleDiscordTask } from '../../../lib/discord';
+import { deliverDiscordNow, notifyDiscordJobApproved } from '../../../lib/discord';
 
 export const POST: APIRoute = async ({ request, cookies, locals }) => {
   const guard = await requireAdminApi(cookies, locals.runtime?.env);
@@ -36,8 +36,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     } else if (action === 'approve') {
       await updateCommunityJobStatus(guard.db, jobId, 'approved');
       if (existing.status !== 'approved' && locals.runtime?.env) {
-        scheduleDiscordTask(
-          locals,
+        await deliverDiscordNow(
           notifyDiscordJobApproved(locals.runtime.env, {
             title: existing.title,
             companyName: existing.company_name,
@@ -46,7 +45,8 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
             location: existing.location,
             salaryRange: existing.salary_range,
             applyUrl: existing.apply_url,
-          })
+          }),
+          'job-approved'
         );
       }
     } else if (action === 'reject') {

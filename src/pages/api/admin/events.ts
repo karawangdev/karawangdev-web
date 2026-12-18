@@ -11,7 +11,7 @@ import {
   getAdminDashboardData,
   saveAdminEvent,
 } from '../../../lib/db';
-import { notifyDiscordEventPublished, scheduleDiscordTask } from '../../../lib/discord';
+import { deliverDiscordNow, notifyDiscordEventPublished, scheduleDiscordTask } from '../../../lib/discord';
 import { checkAndSyncMilestones } from '../../../lib/milestones';
 
 interface EventPayload {
@@ -143,8 +143,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
         const partnerName = partnerId
           ? data.partners.find((p) => p.id === partnerId)?.name ?? null
           : null;
-        scheduleDiscordTask(
-          locals,
+        await deliverDiscordNow(
           notifyDiscordEventPublished(locals.runtime.env, {
             title,
             slug: saved.slug,
@@ -156,7 +155,8 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
             quota: quotaRaw,
             speakerName: cleanOptionalText(body.speaker_name, 120),
             partnerName,
-          })
+          }),
+          'event-published'
         );
       }
       scheduleDiscordTask(locals, checkAndSyncMilestones(guard.db, locals.runtime.env));

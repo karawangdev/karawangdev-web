@@ -277,12 +277,12 @@ export function AdminAutomationPanel({
   onSendWebAnnouncement,
 }: AutomationPanelProps) {
   const apiKeys = data.apiKeys ?? [];
-  const healthRows: Array<{ label: string; ok: boolean; desc: string }> = [
-    { label: 'DISCORD_WEBHOOK_ANNOUNCEMENTS', ok: integrationHealth.discordAnnouncements, desc: 'Friday Ship Notes & rilis web' },
-    { label: 'DISCORD_WEBHOOK_WEEKLY_DIGEST', ok: integrationHealth.discordWeeklyDigest, desc: 'Ringkasan mingguan Senin 09:00 WIB' },
-    { label: 'DISCORD_WEBHOOK_SHOWCASE', ok: integrationHealth.discordShowcase, desc: 'Notifikasi submit showcase & upvote milestone' },
-    { label: 'DISCORD_WEBHOOK_ADMIN', ok: integrationHealth.discordAdmin, desc: 'Notifikasi partner, jobs board, & moderasi' },
-    { label: 'DISCORD_WEBHOOK_INTRODUCE', ok: integrationHealth.discordIntroduce, desc: 'Perkenalan member pass baru' },
+  const healthRows: Array<{ label: string; ok: boolean; desc: string; isDiscordWebhook?: boolean }> = [
+    { label: 'DISCORD_WEBHOOK_ANNOUNCEMENTS', ok: integrationHealth.discordAnnouncements, desc: 'Friday Ship Notes & rilis web', isDiscordWebhook: true },
+    { label: 'DISCORD_WEBHOOK_WEEKLY_DIGEST', ok: integrationHealth.discordWeeklyDigest, desc: 'Ringkasan mingguan Senin 09:00 WIB', isDiscordWebhook: true },
+    { label: 'DISCORD_WEBHOOK_SHOWCASE', ok: integrationHealth.discordShowcase, desc: 'Notifikasi submit showcase & upvote milestone', isDiscordWebhook: true },
+    { label: 'DISCORD_WEBHOOK_ADMIN', ok: integrationHealth.discordAdmin, desc: 'Notifikasi partner, jobs board, & moderasi', isDiscordWebhook: true },
+    { label: 'DISCORD_WEBHOOK_INTRODUCE', ok: integrationHealth.discordIntroduce, desc: 'Perkenalan member pass baru', isDiscordWebhook: true },
     { label: 'CRON_SECRET', ok: integrationHealth.cronSecret, desc: 'Auth cron GitHub Actions → /api/cron/*' },
     { label: 'GITHUB_CLIENT_ID & SECRET', ok: integrationHealth.githubOAuth, desc: 'OAuth Login & sinkronisasi repo GitHub' },
     { label: 'SESSION_SECRET', ok: integrationHealth.sessionSecret, desc: 'Enkripsi cookie sesi member & admin' },
@@ -353,16 +353,35 @@ export function AdminAutomationPanel({
                 </p>
                 <p className="text-[11px] text-zinc-500">{row.desc}</p>
               </div>
-              <span
-                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
-                  row.ok
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                }`}
-              >
-                {row.ok ? <CheckCircle2 className="h-3 w-3" /> : <ShieldAlert className="h-3 w-3" />}
-                {row.ok ? 'Configured' : 'Missing'}
-              </span>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {row.isDiscordWebhook && row.ok && (
+                  <button
+                    type="button"
+                    disabled={busyKey !== null}
+                    onClick={() =>
+                      callAdminApi(
+                        '/api/admin/discord-test',
+                        { channel: row.label },
+                        `test-${row.label}`,
+                        `Test webhook ${row.label} berhasil terkirim ke Discord.`
+                      )
+                    }
+                    className="rounded-full border border-indigo-500/35 bg-indigo-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-indigo-700 hover:bg-indigo-500/20 disabled:opacity-50 dark:text-indigo-300"
+                  >
+                    {busyKey === `test-${row.label}` ? '...' : 'Test'}
+                  </button>
+                )}
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                    row.ok
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                  }`}
+                >
+                  {row.ok ? <CheckCircle2 className="h-3 w-3" /> : <ShieldAlert className="h-3 w-3" />}
+                  {row.ok ? 'Configured' : 'Missing'}
+                </span>
+              </div>
             </div>
           ))}
         </div>

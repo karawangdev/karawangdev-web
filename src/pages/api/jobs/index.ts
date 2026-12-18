@@ -11,9 +11,9 @@ import {
   type WorkMode,
 } from '../../../lib/db';
 import {
+  deliverDiscordNow,
   notifyDiscordJobApproved,
   notifyDiscordJobSubmitted,
-  scheduleDiscordTask,
 } from '../../../lib/discord';
 
 const JSON_HEADERS = {
@@ -162,8 +162,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
   });
 
   if (isAdmin) {
-    scheduleDiscordTask(
-      locals,
+    await deliverDiscordNow(
       notifyDiscordJobApproved(env, {
         title,
         companyName,
@@ -172,11 +171,11 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
         location,
         salaryRange,
         applyUrl,
-      })
+      }),
+      'job-approved'
     );
   } else {
-    scheduleDiscordTask(
-      locals,
+    await deliverDiscordNow(
       notifyDiscordJobSubmitted(env, {
         title,
         companyName,
@@ -184,7 +183,8 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
         workMode,
         location,
         postedByUsername: user.username,
-      })
+      }),
+      'job-submitted'
     );
   }
 

@@ -38,37 +38,58 @@ interface DiscordWebhookBody {
   }>;
 }
 
+const DISCORD_WEBHOOK_RE = /^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api\/webhooks\//i;
+const DISCORD_TIMEOUT_MS = 3500;
+
 export async function postDiscordWebhook(
   webhookUrl: string | undefined,
   body: DiscordWebhookBody
 ): Promise<{ ok: boolean; error?: string }> {
   const url = webhookUrl?.trim();
-  if (!url || !/^https:\/\/discord\.com\/api\/webhooks\//i.test(url)) {
-    return { ok: false, error: 'Webhook URL belum dikonfigurasi.' };
+  if (!url || !DISCORD_WEBHOOK_RE.test(url)) {
+    const errMsg = 'Webhook URL belum dikonfigurasi atau format bukan webhook Discord resmi.';
+    console.warn('[discord]', errMsg);
+    return { ok: false, error: errMsg };
   }
 
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: 'KarawangDev Bot',
-        avatar_url: `${SITE_URL}/logo-square.png`,
-        ...body,
-      }),
-    });
+  const payload = JSON.stringify({
+    username: 'KarawangDev Bot',
+    avatar_url: `${SITE_URL}/logo-square.png`,
+    ...body,
+  });
 
-    if (!res.ok) {
-      const txt = await res.text().catch(() => '');
-      return { ok: false, error: `Discord HTTP ${res.status}: ${txt.slice(0, 120)}` };
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
+      });
+
+      if (res.status === 429 && attempt === 0) {
+        const retryBody = (await res.json().catch(() => null)) as { retry_after?: number } | null;
+        const waitMs = Math.min(1500, Math.max(250, Math.round((retryBody?.retry_after ?? 0.5) * 1000)));
+        await new Promise((r) => setTimeout(r, waitMs));
+        continue;
+      }
+
+      if (!res.ok) {
+        const txt = await res.text().catch(() => '');
+        const errMsg = `Discord HTTP ${res.status}: ${txt.slice(0, 140)}`;
+        console.error('[discord]', errMsg);
+        return { ok: false, error: errMsg };
+      }
+      return { ok: true };
+    } catch (err) {
+      if (attempt === 0) continue;
+      const errMsg = err instanceof Error ? err.message : 'Network error saat kirim webhook';
+      console.error('[discord]', errMsg);
+      return { ok: false, error: errMsg };
     }
-    return { ok: true };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : 'Network error saat kirim webhook',
-    };
   }
+
+  return { ok: false, error: 'Gagal mengirim webhook Discord setelah retry.' };
 }
 
 export async function notifyDiscordNewMember(
@@ -366,9 +387,19 @@ export async function notifyDiscordPartnerApplication(
   });
 }
 
+export async function deliverDiscordNow(task: Promise<unknown>, label = 'webhook'): Promise<void> {
+  try {
+    await task;
+  } catch (err) {
+    console.error(`[discord:${label}]`, err instanceof Error ? err.message : String(err));
+  }
+}
+
 export function scheduleDiscordTask(locals: App.Locals, task: Promise<unknown>): void {
   const runtime = locals.runtime as { ctx?: { waitUntil?: (p: Promise<unknown>) => void } } | undefined;
-  const safeTask = task.catch(() => {});
+  const safeTask = task.catch((err) => {
+    console.error('[discord:bg]', err instanceof Error ? err.message : String(err));
+  });
   if (runtime?.ctx?.waitUntil) {
     runtime.ctx.waitUntil(safeTask);
   }

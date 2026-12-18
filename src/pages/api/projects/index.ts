@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getSessionUser } from '../../../lib/auth';
 import { createMemberProject } from '../../../lib/db';
-import { notifyDiscordNewProject, scheduleDiscordTask } from '../../../lib/discord';
+import { deliverDiscordNow, notifyDiscordNewProject, scheduleDiscordTask } from '../../../lib/discord';
 import { checkAndSyncMilestones } from '../../../lib/milestones';
 import { inferShowcaseTopic, isValidShowcaseTopic, normalizeShowcaseTopic } from '../../../lib/showcase';
 
@@ -19,7 +19,8 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
   const formData = await request.formData();
   const name = String(formData.get('name') ?? '').trim();
   const description = String(formData.get('description') ?? '').trim();
-  const repoUrl = String(formData.get('repo_url') ?? '').trim();
+  const rawRepoUrl = String(formData.get('repo_url') ?? '').trim();
+  const repoUrl = rawRepoUrl.replace(/\/+$/, '');
   const rawLiveUrl = String(formData.get('live_url') ?? '').trim();
   const rawRedirectTo = String(formData.get('redirect_to') ?? '').trim();
   const redirectTarget =
@@ -48,13 +49,14 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
 
   try {
     const existingProject = await env.DB.prepare(
-      'SELECT id FROM projects WHERE LOWER(repo_url) = LOWER(?) AND is_active = 1 LIMIT 1'
+      "SELECT id FROM projects WHERE RTRIM(LOWER(repo_url), '/') = LOWER(?) AND is_active = 1 LIMIT 1"
     )
       .bind(repoUrl)
       .first<{ id: number }>();
 
     if (existingProject) {
-      return redirect(redirectTarget, 303);
+      const sep = redirectTarget.includes('?') ? '&' : '?';
+      return redirect(`${redirectTarget}${sep}showcase=exists`, 303);
     }
 
     const savedTopic = await createMemberProject(env.DB, {
@@ -68,8 +70,7 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
       authorAvatar: user.avatarUrl,
     });
 
-    scheduleDiscordTask(
-      locals,
+    await deliverDiscordNow(
       notifyDiscordNewProject(env, {
         name,
         description,
@@ -78,7 +79,8 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
         topic: savedTopic,
         authorUsername: user.username,
         authorAvatar: user.avatarUrl,
-      })
+      }),
+      'showcase'
     );
     scheduleDiscordTask(locals, checkAndSyncMilestones(env.DB, env));
   } catch (err) {
@@ -86,5 +88,6 @@ export const POST: APIRoute = async ({ request, locals, cookies, redirect }) => 
     return new Response(`Gagal menyimpan project: ${message}`, { status: 500 });
   }
 
-  return redirect(redirectTarget, 303);
+  const sep = redirectTarget.includes('?') ? '&' : '?';
+  return redirect(`${redirectTarget}${sep}showcase=submitted`, 303);
 };

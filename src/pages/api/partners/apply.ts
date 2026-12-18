@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { createPartnerApplication } from '../../../lib/db';
-import { notifyDiscordPartnerApplication, scheduleDiscordTask } from '../../../lib/discord';
+import { deliverDiscordNow, notifyDiscordPartnerApplication } from '../../../lib/discord';
 
 interface PartnerApplyPayload {
   organizationName?: unknown;
@@ -64,8 +64,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       notes,
     });
 
-    scheduleDiscordTask(
-      locals,
+    await deliverDiscordNow(
       notifyDiscordPartnerApplication(env, {
         organizationName,
         contactName,
@@ -73,7 +72,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
         category,
         notes,
         websiteUrl: websiteRaw || null,
-      })
+      }),
+      'partner-apply'
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Database error';
